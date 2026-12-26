@@ -35,3 +35,23 @@ def plot_orbit_3d(r, r_earth, save_path=None):
         fig.savefig(save_path, dpi=150)
 
     plt.show()
+
+
+def plot_orbit_drift(t, pos_diff, save_path=None):
+    """Plot the position difference between two orbit propagations."""
+
+    time_hours = t / 3600.0
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.plot(time_hours, pos_diff, color="purple", label="Orbit separation")
+    ax.set_xlabel("Time [hours]")
+    ax.set_ylabel("Position difference [km]")
+    ax.set_title("Orbital drift caused by J2")
+    ax.grid(True)
+    ax.legend()
+    fig.tight_layout()
+
+    if save_path is not None:
+        fig.savefig(save_path, dpi=150)
+
+    plt.show()
