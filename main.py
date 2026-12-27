@@ -28,12 +28,12 @@ r_j2 = y_j2[:3, :]
 r_drag = y_drag[:3, :]
 pos_diff = np.linalg.norm(r_drag - r_j2, axis=0)
 
-print("Diferència de posició J2 + drag al final dels 3 dies (km):", pos_diff[-1])
+print("Position difference J2 + drag at the end of 3 days (km):", pos_diff[-1])
 
-altitude_initial = np.linalg.norm(r0) - R_EARTH
-altitude_final_drag = np.linalg.norm(r_drag[:, -1]) - R_EARTH
-altitude_loss = altitude_initial - altitude_final_drag
-print("Pèrdua d'altitud amb drag al final dels 3 dies (km):", altitude_loss)
+alt_j2 = np.linalg.norm(r_j2, axis=0) - R_EARTH
+alt_drag = np.linalg.norm(r_drag, axis=0) - R_EARTH
+altitude_loss = alt_j2[-1] - alt_drag[-1]
+print("Loss of altitude with drag at the end of 3 days (km):", altitude_loss)
 
 r = r_j2
 v = y_j2[3:, :]

@@ -74,7 +74,7 @@ def plot_altitude_comparison(t, r_2body, r_j2, r_drag, r_earth, save_path=None):
     ax.set_xlabel("Time [hours]")
     ax.set_ylabel("Altitude [km]")
     ax.set_title("Altitude evolution")
-    ax.grid(True)
+    ax.grid(True, alpha=0.3)
     ax.legend()
     fig.tight_layout()
 
