@@ -37,21 +37,47 @@ def plot_orbit_3d(r, r_earth, save_path=None):
     plt.show()
 
 
-def plot_orbit_drift(t, pos_diff, save_path=None):
-    """Plot the position difference between two orbit propagations."""
-
+def plot_drift_comparison(t, r_2body, r_j2, r_drag, save_path=None):
     time_hours = t / 3600.0
+    drift_j2 = np.linalg.norm(r_j2 - r_2body, axis=0)
+    drift_drag = np.linalg.norm(r_drag - r_j2, axis=0)
+    drift_total = np.linalg.norm(r_drag - r_2body, axis=0)
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    ax.plot(time_hours, pos_diff, color="purple", label="Orbit separation")
+    # Position-drift comparison
+    ax.plot(time_hours, drift_j2, label="J₂ relative to two-body")
+    ax.plot(time_hours, drift_drag, label="J₂ + drag relative to J₂")
+    ax.plot(time_hours, drift_total, label="J₂ + drag relative to two-body")
     ax.set_xlabel("Time [hours]")
-    ax.set_ylabel("Position difference [km]")
-    ax.set_title("Orbital drift caused by J2")
+    ax.set_ylabel("Position separation [km]")
+    ax.set_title("Position drift")
     ax.grid(True)
     ax.legend()
     fig.tight_layout()
 
-    if save_path is not None:
+    if save_path:
         fig.savefig(save_path, dpi=150)
+    plt.show()
 
+
+def plot_altitude_comparison(t, r_2body, r_j2, r_drag, r_earth, save_path=None):
+    time_hours = t / 3600.0
+    altitude_2body = np.linalg.norm(r_2body, axis=0) - r_earth
+    altitude_j2 = np.linalg.norm(r_j2, axis=0) - r_earth
+    altitude_drag = np.linalg.norm(r_drag, axis=0) - r_earth
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    # Altitude comparison
+    ax.plot(time_hours, altitude_2body, label="Two-body")
+    ax.plot(time_hours, altitude_j2, label="J₂")
+    ax.plot(time_hours, altitude_drag, label="J₂ + drag")
+    ax.set_xlabel("Time [hours]")
+    ax.set_ylabel("Altitude [km]")
+    ax.set_title("Altitude evolution")
+    ax.grid(True)
+    ax.legend()
+    fig.tight_layout()
+
+    if save_path:
+        fig.savefig(save_path, dpi=150)
     plt.show()
