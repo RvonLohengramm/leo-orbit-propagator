@@ -11,10 +11,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image, ImageSequence
 
-from src.animation import animate_leo_orbits
+from src.animation import _progressive_ground_track, animate_leo_orbits
 from src.constants import R_EARTH
 from src.plotting import (
     _exaggerate_altitude,
+    _first_revolution_positions,
+    _orbit_label,
     _split_antimeridian,
     plot_ground_track,
     plot_orbit_3d,
@@ -42,6 +44,64 @@ class VisualizationTests(unittest.TestCase):
         visual_position = _exaggerate_altitude(position, R_EARTH, 5.0)
 
         self.assertAlmostEqual(np.linalg.norm(visual_position[:, 0]), R_EARTH + 500.0)
+
+    def test_static_orbit_positions_include_requested_revolutions(self):
+        positions = np.arange(33, dtype=float).reshape(1, -1)
+        times = np.arange(0.0, 33.0)
+
+        result = _first_revolution_positions(
+            positions, times, period_s=4.0, revolutions=8.0
+        )
+
+        self.assertEqual(result.shape[1], 33)
+
+    def test_static_ground_track_limits_each_orbit_to_eight_revolutions(self):
+        sample_count = 101
+        longitude = np.linspace(0.0, 20.0, sample_count)
+        latitude = np.zeros(sample_count)
+        radius = R_EARTH + 500.0
+        r_ecef = radius * np.vstack(
+            (np.cos(np.radians(longitude)), np.sin(np.radians(longitude)), latitude)
+        )
+        orbits_data = {
+            "ISS": {
+                "r_ecef": r_ecef,
+                "lat_deg": latitude,
+                "lon_deg": longitude,
+                "t": np.arange(sample_count, dtype=float),
+                "period_s": 10.0,
+            }
+        }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            texture_path = Path(temp_dir) / "earth_texture.jpg"
+            Image.new("RGB", (24, 12), color=(30, 120, 180)).save(texture_path)
+            with patch("matplotlib.pyplot.show"):
+                fig, ax = plot_ground_track(
+                    orbits_data, texture_path=texture_path
+                )
+            try:
+                self.assertEqual(ax.lines[0].get_xdata().size, 81)
+            finally:
+                plt.close(fig)
+
+    def test_orbit_label_includes_inclination_then_altitude(self):
+        label = _orbit_label(
+            "ISS", {"inclination_deg": 51.6, "altitude_km": 420.0}
+        )
+
+        self.assertEqual(label, "ISS (i=51.6 deg, h=420 km)")
+
+    def test_progressive_ground_track_ends_at_current_sample(self):
+        longitude = np.array([10.0, 20.0, 30.0, 40.0])
+        latitude = np.array([-5.0, 0.0, 5.0, 10.0])
+
+        track_lon, track_lat = _progressive_ground_track(
+            longitude, latitude, sample=2
+        )
+
+        np.testing.assert_array_equal(track_lon, [10.0, 20.0, 30.0])
+        np.testing.assert_array_equal(track_lat, [-5.0, 0.0, 5.0])
 
     def test_static_plots_and_gif_render_using_texture(self):
         longitude = np.array([-170.0, -60.0, 179.0, -179.0, -120.0])

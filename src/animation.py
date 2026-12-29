@@ -19,6 +19,10 @@ from src.plotting import (
 )
 
 
+def _progressive_ground_track(longitude, latitude, sample):
+    return _split_antimeridian(longitude[: sample + 1], latitude[: sample + 1])
+
+
 def animate_leo_orbits(
     orbits_data,
     texture_path="data/earth_texture.jpg",
@@ -147,10 +151,9 @@ def animate_leo_orbits(
             label=label,
             zorder=10,
         )
-        track_lon, track_lat = _split_antimeridian(
-            orbit_data["lon_deg"], orbit_data["lat_deg"]
+        (track_line,) = ax_map.plot(
+            [], [], color=color, linewidth=1.5, alpha=0.8
         )
-        ax_map.plot(track_lon, track_lat, color=color, linewidth=1.5, alpha=0.8)
         (point_3d,) = ax_3d.plot(
             [],
             [],
@@ -170,7 +173,9 @@ def animate_leo_orbits(
             markeredgecolor="white",
             markersize=5,
         )
-        artists.append((name, orbit_data, r_visual, point_3d, point_2d))
+        artists.append(
+            (name, orbit_data, r_visual, point_3d, point_2d, track_line)
+        )
 
     handles, labels = ax_3d.get_legend_handles_labels()
     legend = fig.legend(
@@ -204,6 +209,7 @@ def animate_leo_orbits(
             r_visual,
             point_3d,
             point_2d,
+            track_line,
         ) in artists:
             times = orbit_times[name]
             sample = int(np.searchsorted(times, target_time, side="left"))
@@ -213,6 +219,10 @@ def animate_leo_orbits(
             point_2d.set_data(
                 [orbit_data["lon_deg"][sample]], [orbit_data["lat_deg"][sample]]
             )
+            track_lon, track_lat = _progressive_ground_track(
+                orbit_data["lon_deg"], orbit_data["lat_deg"], sample
+            )
+            track_line.set_data(track_lon, track_lat)
 
         elapsed_hours = (target_time - start_time) / 3600.0
         time_label.set_text(
@@ -220,8 +230,8 @@ def animate_leo_orbits(
         )
         return tuple(
             artist
-            for _, _, _, point_3d, point_2d in artists
-            for artist in (point_3d, point_2d)
+            for _, _, _, point_3d, point_2d, track_line in artists
+            for artist in (point_3d, point_2d, track_line)
         ) + (time_label,)
 
     animation = FuncAnimation(

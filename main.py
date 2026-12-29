@@ -62,7 +62,7 @@ orbit_periods = {
     * np.sqrt((R_EARTH + orbit.altitude_km) ** 3 / MU_EARTH)
     for orbit in LEO_ORBITS.values()
 }
-ground_track_duration = 4.0 * max(orbit_periods.values())
+ground_track_duration = 8.0 * max(orbit_periods.values())
 ground_track_t_span = (0.0, ground_track_duration)
 ground_track_t_eval = np.linspace(
     0.0, ground_track_duration, int(np.ceil(ground_track_duration / 60.0)) + 1
@@ -87,6 +87,7 @@ for orbit in LEO_ORBITS.values():
         "t": orbit_times,
         "period_s": orbit_periods[orbit.name],
         "inclination_deg": orbit.inclination_deg,
+        "altitude_km": orbit.altitude_km,
     }
 
 earth_texture = "data/earth_texture.jpg"

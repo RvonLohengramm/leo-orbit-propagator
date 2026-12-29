@@ -78,12 +78,23 @@ def _exaggerate_altitude(r, r_earth, exaggeration):
     return r * (visual_radius / radius)
 
 
-def _first_revolution_positions(r, times, period_s):
+def _revolution_sample_count(times, period_s, revolutions):
+    if revolutions <= 0.0:
+        raise ValueError("revolutions must be positive.")
     if times is None or period_s is None:
-        return r
+        return None
     times = np.asarray(times, dtype=float)
-    stop = np.searchsorted(times, times[0] + period_s, side="right")
-    return r[:, : max(2, min(stop, r.shape[1]))]
+    stop = np.searchsorted(
+        times, times[0] + revolutions * period_s, side="right"
+    )
+    return max(2, min(stop, times.size))
+
+
+def _first_revolution_positions(r, times, period_s, revolutions=1.0):
+    sample_count = _revolution_sample_count(times, period_s, revolutions)
+    if sample_count is None:
+        return r
+    return r[:, :sample_count]
 
 
 def _set_space_background(fig, ax):
@@ -99,9 +110,13 @@ def _orbit_color(name, index):
 
 def _orbit_label(name, orbit_data):
     inclination = orbit_data.get("inclination_deg")
-    if inclination is None:
-        return name
-    return f"{name} (i={inclination:.1f} deg)"
+    altitude = orbit_data.get("altitude_km")
+    details = []
+    if inclination is not None:
+        details.append(f"i={inclination:.1f} deg")
+    if altitude is not None:
+        details.append(f"h={altitude:.0f} km")
+    return f"{name} ({', '.join(details)})" if details else name
 
 
 def _save_figure(fig, save_path):
@@ -145,10 +160,15 @@ def _split_antimeridian(lon, lat):
 
 
 def plot_ground_track(
-    orbits_data, texture_path="data/earth_texture.jpg", save_path=None
+    orbits_data,
+    texture_path="data/earth_texture.jpg",
+    save_path=None,
+    revolutions=8.0,
 ):
     """Plot orbit ground tracks over an equirectangular Earth texture."""
     _validate_orbits_data(orbits_data)
+    if revolutions <= 0.0:
+        raise ValueError("revolutions must be positive.")
     texture = _read_earth_texture(texture_path)
 
     fig, ax = plt.subplots(figsize=(13, 6))
@@ -159,8 +179,16 @@ def plot_ground_track(
         aspect="equal",
     )
     for index, (name, orbit_data) in enumerate(orbits_data.items()):
+        sample_count = _revolution_sample_count(
+            orbit_data.get("t"), orbit_data.get("period_s"), revolutions
+        )
+        longitude = np.asarray(orbit_data["lon_deg"])
+        latitude = np.asarray(orbit_data["lat_deg"])
+        if sample_count is not None:
+            longitude = longitude[:sample_count]
+            latitude = latitude[:sample_count]
         lon, lat = _split_antimeridian(
-            orbit_data["lon_deg"], orbit_data["lat_deg"]
+            longitude, latitude
         )
         ax.plot(
             lon,
@@ -175,7 +203,7 @@ def plot_ground_track(
         ylim=(-90.0, 90.0),
         xlabel="Longitude [deg]",
         ylabel="Latitude [deg]",
-        title="LEO ground tracks",
+        title=f"LEO ground tracks ({revolutions:g} revolutions per orbit)",
     )
     ax.set_xticks(np.arange(-180, 181, 60))
     ax.set_yticks(np.arange(-90, 91, 30))
@@ -193,8 +221,9 @@ def plot_orbit_3d(
     texture_path="data/earth_texture.jpg",
     save_path=None,
     altitude_exaggeration=5.0,
+    revolutions=8.0,
 ):
-    """Plot ECEF trajectories with visually exaggerated altitude over Earth."""
+    """Plot ECI trajectories with exaggerated altitude over Earth."""
     texture = _read_earth_texture(texture_path)
     if isinstance(orbits_data, dict):
         _validate_orbits_data(orbits_data)
@@ -219,7 +248,10 @@ def plot_orbit_3d(
             orbit_positions, r_earth, altitude_exaggeration
         )
         r_visual = _first_revolution_positions(
-            r_visual, orbit_data.get("t"), orbit_data.get("period_s")
+            r_visual,
+            orbit_data.get("t"),
+            orbit_data.get("period_s"),
+            revolutions,
         )
         visual_trajectories.append((name, orbit_data, r_visual))
         max_range = max(
