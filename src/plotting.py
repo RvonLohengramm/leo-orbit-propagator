@@ -6,10 +6,10 @@ from PIL import Image
 
 
 ORBIT_COLORS = {
-    "Equatorial": "tab:blue",
-    "ISS": "tab:orange",
-    "Polar": "tab:green",
-    "SSO": "tab:red",
+    "Equatorial": "#4CC9F0",
+    "ISS": "#FFB000",
+    "Polar": "#80ED99",
+    "SSO": "#FF5C8A",
 }
 
 
@@ -18,9 +18,16 @@ def _read_earth_texture(texture_path):
         return np.asarray(image.convert("RGB"))
 
 
-def _add_textured_earth(ax, r_earth, texture):
-    latitude = np.linspace(-np.pi / 2, np.pi / 2, 61)
-    longitude = np.linspace(-np.pi, np.pi, 121)
+def _add_textured_earth(
+    ax,
+    r_earth,
+    texture,
+    alpha=0.66,
+    latitude_points=181,
+    longitude_points=361,
+):
+    latitude = np.linspace(-np.pi / 2, np.pi / 2, latitude_points)
+    longitude = np.linspace(-np.pi, np.pi, longitude_points)
     longitude_grid, latitude_grid = np.meshgrid(longitude, latitude)
 
     x_earth = r_earth * np.cos(latitude_grid) * np.cos(longitude_grid)
@@ -28,9 +35,25 @@ def _add_textured_earth(ax, r_earth, texture):
     z_earth = r_earth * np.sin(latitude_grid)
 
     face_image = Image.fromarray(texture).resize(
-        (longitude.size - 1, latitude.size - 1), Image.Resampling.BILINEAR
+        (longitude.size - 1, latitude.size - 1), Image.Resampling.LANCZOS
     )
-    facecolors = np.flipud(np.asarray(face_image)).astype(float) / 255.0
+    rgb = np.flipud(np.asarray(face_image)).astype(float) / 255.0
+    face_latitude = 0.5 * (latitude_grid[:-1, :-1] + latitude_grid[1:, 1:])
+    face_longitude = 0.5 * (longitude_grid[:-1, :-1] + longitude_grid[1:, 1:])
+    surface_normals = np.stack(
+        (
+            np.cos(face_latitude) * np.cos(face_longitude),
+            np.cos(face_latitude) * np.sin(face_longitude),
+            np.sin(face_latitude),
+        ),
+        axis=-1,
+    )
+    sun_direction = np.array([0.45, -0.35, 0.82])
+    sun_direction /= np.linalg.norm(sun_direction)
+    illumination = np.clip(surface_normals @ sun_direction, 0.0, 1.0)
+    rgb *= (0.24 + 0.76 * illumination)[..., np.newaxis]
+    alpha_channel = np.full((*rgb.shape[:2], 1), alpha)
+    facecolors = np.concatenate((rgb, alpha_channel), axis=-1)
     return ax.plot_surface(
         x_earth,
         y_earth,
@@ -39,9 +62,35 @@ def _add_textured_earth(ax, r_earth, texture):
         rstride=1,
         cstride=1,
         linewidth=0,
-        antialiased=False,
+        antialiased=True,
         shade=False,
     )
+
+
+def _exaggerate_altitude(r, r_earth, exaggeration):
+    if exaggeration <= 0.0:
+        raise ValueError("altitude_exaggeration must be positive.")
+    r = np.asarray(r, dtype=float)
+    radius = np.linalg.norm(r, axis=0)
+    if np.any(radius == 0.0):
+        raise ValueError("Orbit positions must have nonzero magnitude.")
+    visual_radius = r_earth + exaggeration * (radius - r_earth)
+    return r * (visual_radius / radius)
+
+
+def _first_revolution_positions(r, times, period_s):
+    if times is None or period_s is None:
+        return r
+    times = np.asarray(times, dtype=float)
+    stop = np.searchsorted(times, times[0] + period_s, side="right")
+    return r[:, : max(2, min(stop, r.shape[1]))]
+
+
+def _set_space_background(fig, ax):
+    space_color = "#02040A"
+    fig.patch.set_facecolor(space_color)
+    ax.set_facecolor(space_color)
+    ax.set_axis_off()
 
 
 def _orbit_color(name, index):
@@ -70,8 +119,14 @@ def _validate_orbits_data(orbits_data):
         r_ecef = np.asarray(orbit_data["r_ecef"])
         lat = np.asarray(orbit_data["lat_deg"])
         lon = np.asarray(orbit_data["lon_deg"])
+        r_eci = orbit_data.get("r_eci")
         if r_ecef.ndim != 2 or r_ecef.shape[0] != 3:
             raise ValueError(f"{name}: r_ecef must have shape (3, N).")
+        if r_eci is not None and (
+            np.asarray(r_eci).ndim != 2
+            or np.asarray(r_eci).shape != r_ecef.shape
+        ):
+            raise ValueError(f"{name}: r_eci must have shape (3, N) matching r_ecef.")
         if r_ecef.shape[1] == 0:
             raise ValueError(f"{name}: orbit data must contain at least one sample.")
         if lat.ndim != 1 or lon.ndim != 1:
@@ -137,50 +192,86 @@ def plot_orbit_3d(
     r_earth,
     texture_path="data/earth_texture.jpg",
     save_path=None,
+    altitude_exaggeration=5.0,
 ):
-    """Plot one or more ECEF orbit trajectories around a textured Earth."""
+    """Plot ECEF trajectories with visually exaggerated altitude over Earth."""
     texture = _read_earth_texture(texture_path)
     if isinstance(orbits_data, dict):
         _validate_orbits_data(orbits_data)
-        trajectories = list(orbits_data.items())
+        trajectories = [
+            (
+                name,
+                orbit_data,
+                orbit_data.get("r_eci", orbit_data["r_ecef"]),
+            )
+            for name, orbit_data in orbits_data.items()
+        ]
     else:
         r = np.asarray(orbits_data, dtype=float)
         if r.ndim != 2 or r.shape[0] != 3:
             raise ValueError("Orbit positions must have shape (3, N).")
-        trajectories = [("LEO Orbit", {"r_ecef": r})]
+        trajectories = [("LEO Orbit", {"r_ecef": r}, r)]
 
+    visual_trajectories = []
     max_range = r_earth
-    for _, orbit_data in trajectories:
+    for name, orbit_data, orbit_positions in trajectories:
+        r_visual = _exaggerate_altitude(
+            orbit_positions, r_earth, altitude_exaggeration
+        )
+        r_visual = _first_revolution_positions(
+            r_visual, orbit_data.get("t"), orbit_data.get("period_s")
+        )
+        visual_trajectories.append((name, orbit_data, r_visual))
         max_range = max(
             max_range,
-            float(np.max(np.linalg.norm(orbit_data["r_ecef"], axis=0))),
+            float(np.max(np.linalg.norm(r_visual, axis=0))),
         )
     max_range *= 1.08
 
     fig = plt.figure(figsize=(10, 9))
     ax = fig.add_subplot(111, projection="3d")
+    _set_space_background(fig, ax)
     _add_textured_earth(ax, r_earth, texture)
-    for index, (name, orbit_data) in enumerate(trajectories):
-        r = np.asarray(orbit_data["r_ecef"], dtype=float)
+    for index, (name, orbit_data, r_visual) in enumerate(visual_trajectories):
         ax.plot(
-            r[0],
-            r[1],
-            r[2],
+            r_visual[0],
+            r_visual[1],
+            r_visual[2],
             color=_orbit_color(name, index),
-            linewidth=1.5,
+            linewidth=2.2,
             label=_orbit_label(name, orbit_data),
+            zorder=10,
         )
 
     ax.set_box_aspect([1, 1, 1])
+    ax.view_init(elev=24, azim=-55)
     ax.set_xlim([-max_range, max_range])
     ax.set_ylim([-max_range, max_range])
     ax.set_zlim([-max_range, max_range])
-    ax.set_xlabel("X [km]")
-    ax.set_ylabel("Y [km]")
-    ax.set_zlabel("Z [km]")
-    ax.set_title("LEO orbits in ECEF")
-    ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1.0))
-    fig.tight_layout()
+    fig.suptitle(
+        f"LEO orbits in ECI (altitude visually exaggerated x{altitude_exaggeration:g})",
+        color="white",
+    )
+    handles, labels = ax.get_legend_handles_labels()
+    legend = fig.legend(
+        handles,
+        labels,
+        loc="upper left",
+        bbox_to_anchor=(0.03, 0.94),
+        fontsize=9,
+    )
+    legend.get_frame().set_facecolor("#101722")
+    legend.get_frame().set_alpha(0.9)
+    for text in legend.get_texts():
+        text.set_color("white")
+    fig.subplots_adjust(top=0.92, bottom=0.02)
+    fig.text(
+        0.03,
+        0.02,
+        f"Altitude visually exaggerated x{altitude_exaggeration:g}",
+        color="#D5DFEA",
+        fontsize=9,
+    )
     _save_figure(fig, save_path)
     plt.show()
     return fig, ax

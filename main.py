@@ -56,22 +56,36 @@ print("Final velocity (km/s):", v[:, -1])
 plot_drift_comparison(t_eval, r_2body, r_j2, r_drag, save_path="figures/position_drift_comparison.png",)
 plot_altitude_comparison(t_eval, r_2body, r_j2, r_drag, R_EARTH, save_path="figures/altitude_comparison.png",)
 
+orbit_periods = {
+    orbit.name: 2.0
+    * np.pi
+    * np.sqrt((R_EARTH + orbit.altitude_km) ** 3 / MU_EARTH)
+    for orbit in LEO_ORBITS.values()
+}
+ground_track_duration = 4.0 * max(orbit_periods.values())
+ground_track_t_span = (0.0, ground_track_duration)
+ground_track_t_eval = np.linspace(
+    0.0, ground_track_duration, int(np.ceil(ground_track_duration / 60.0)) + 1
+)
+
 orbits_data = {}
 for orbit in LEO_ORBITS.values():
     orbit_times, orbit_state = propagate_orbit(
         orbit_ode,
         orbit.initial_state(),
-        t_span,
-        t_eval,
+        ground_track_t_span,
+        ground_track_t_eval,
         args=(MU_EARTH, R_EARTH, J2_EARTH, drag_params),
     )
     r_ecef = eci_to_ecef(orbit_state[:3], orbit_times, OMEGA_EARTH)
     latitude, longitude = ecef_to_latlon(r_ecef)
     orbits_data[orbit.name] = {
+        "r_eci": orbit_state[:3],
         "r_ecef": r_ecef,
         "lat_deg": latitude,
         "lon_deg": longitude,
         "t": orbit_times,
+        "period_s": orbit_periods[orbit.name],
         "inclination_deg": orbit.inclination_deg,
     }
 
