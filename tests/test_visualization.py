@@ -37,6 +37,14 @@ class VisualizationTests(unittest.TestCase):
             lat, [0.0, np.nan, 1.0, np.nan, 2.0, np.nan, 3.0]
         )
 
+    def test_antimeridian_split_cuts_large_polar_longitude_jumps(self):
+        lon, lat = _split_antimeridian(
+            np.array([0.0, 179.0]), np.array([88.0, 89.0])
+        )
+
+        np.testing.assert_array_equal(lon, [0.0, np.nan, 179.0])
+        np.testing.assert_array_equal(lat, [88.0, np.nan, 89.0])
+
     def test_altitude_exaggeration_keeps_planet_radius_and_scales_height(self):
         radius = R_EARTH + 100.0
         position = np.array([[radius], [0.0], [0.0]])
@@ -82,6 +90,9 @@ class VisualizationTests(unittest.TestCase):
                 )
             try:
                 self.assertEqual(ax.lines[0].get_xdata().size, 81)
+                dark_background = [2 / 255, 4 / 255, 10 / 255, 1]
+                np.testing.assert_allclose(fig.get_facecolor(), dark_background)
+                np.testing.assert_allclose(ax.get_facecolor(), dark_background)
             finally:
                 plt.close(fig)
 

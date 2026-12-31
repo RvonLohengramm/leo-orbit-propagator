@@ -46,6 +46,7 @@ class OrbitDefinitionTests(unittest.TestCase):
         self.assertEqual(LEO_ORBITS["iss"].inclination_deg, 51.6)
         self.assertEqual(LEO_ORBITS["equatorial"].altitude_km, 550.0)
         self.assertEqual(LEO_ORBITS["equatorial"].inclination_deg, 10.0)
+        self.assertEqual(LEO_ORBITS["equatorial"].name, "Near Equatorial")
         self.assertEqual(LEO_ORBITS["polar"].altitude_km, 700.0)
         self.assertEqual(LEO_ORBITS["polar"].inclination_deg, 90.0)
 

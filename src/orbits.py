@@ -43,7 +43,7 @@ def sun_synchronous_inclination(altitude_km):
 
 
 LEO_ORBITS = {
-    "equatorial": LEOOrbit("Equatorial", 550.0, 10.0),
+    "equatorial": LEOOrbit("Near Equatorial", 550.0, 10.0),
     "iss": LEOOrbit("ISS", 420.0, 51.6),
     "polar": LEOOrbit("Polar", 700.0, 90.0),
     "sso": LEOOrbit("SSO", 900.0, sun_synchronous_inclination(900.0)),

@@ -6,7 +6,7 @@ from PIL import Image
 
 
 ORBIT_COLORS = {
-    "Equatorial": "#4CC9F0",
+    "Near Equatorial": "#4CC9F0",
     "ISS": "#FFB000",
     "Polar": "#80ED99",
     "SSO": "#FF5C8A",
@@ -51,7 +51,7 @@ def _add_textured_earth(
     sun_direction = np.array([0.45, -0.35, 0.82])
     sun_direction /= np.linalg.norm(sun_direction)
     illumination = np.clip(surface_normals @ sun_direction, 0.0, 1.0)
-    rgb *= (0.24 + 0.76 * illumination)[..., np.newaxis]
+    rgb *= (0.36 + 0.64 * illumination)[..., np.newaxis]
     alpha_channel = np.full((*rgb.shape[:2], 1), alpha)
     facecolors = np.concatenate((rgb, alpha_channel), axis=-1)
     return ax.plot_surface(
@@ -155,7 +155,7 @@ def _split_antimeridian(lon, lat):
     lat = np.asarray(lat, dtype=float)
     if lon.ndim != 1 or lat.ndim != 1 or lon.size != lat.size:
         raise ValueError("lon and lat must be one-dimensional arrays of equal length.")
-    jumps = np.flatnonzero(np.abs(np.diff(lon)) > 180.0) + 1
+    jumps = np.flatnonzero(np.abs(np.diff(lon)) > 120.0) + 1
     return np.insert(lon, jumps, np.nan), np.insert(lat, jumps, np.nan)
 
 
@@ -172,6 +172,9 @@ def plot_ground_track(
     texture = _read_earth_texture(texture_path)
 
     fig, ax = plt.subplots(figsize=(13, 6))
+    space_color = "#02040A"
+    fig.patch.set_facecolor(space_color)
+    ax.set_facecolor(space_color)
     ax.imshow(
         texture,
         extent=(-180.0, 180.0, -90.0, 90.0),
@@ -208,7 +211,15 @@ def plot_ground_track(
     ax.set_xticks(np.arange(-180, 181, 60))
     ax.set_yticks(np.arange(-90, 91, 30))
     ax.grid(color="white", alpha=0.45, linewidth=0.6)
-    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    ax.tick_params(colors="#D5DFEA")
+    ax.xaxis.label.set_color("#D5DFEA")
+    ax.yaxis.label.set_color("#D5DFEA")
+    ax.title.set_color("white")
+    legend = ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    legend.get_frame().set_facecolor("#101722")
+    legend.get_frame().set_alpha(0.9)
+    for text in legend.get_texts():
+        text.set_color("white")
     fig.tight_layout(rect=(0.0, 0.0, 0.84, 1.0))
     _save_figure(fig, save_path)
     plt.show()
