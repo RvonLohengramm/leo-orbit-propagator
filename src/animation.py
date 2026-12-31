@@ -146,13 +146,13 @@ def animate_leo_orbits(
             one_revolution[1],
             one_revolution[2],
             color=color,
-            linewidth=2.2,
+            linewidth=1.6,
             alpha=0.9,
             label=label,
             zorder=10,
         )
         (track_line,) = ax_map.plot(
-            [], [], color=color, linewidth=1.5, alpha=0.8
+            [], [], color=color, linewidth=1.2, alpha=0.8
         )
         (point_3d,) = ax_3d.plot(
             [],
@@ -162,7 +162,7 @@ def animate_leo_orbits(
             linestyle="",
             color=color,
             markeredgecolor="white",
-            markersize=7,
+            markersize=6,
         )
         (point_2d,) = ax_map.plot(
             [],
@@ -171,7 +171,7 @@ def animate_leo_orbits(
             linestyle="",
             color=color,
             markeredgecolor="white",
-            markersize=5,
+            markersize=4.5,
         )
         artists.append(
             (name, orbit_data, r_visual, point_3d, point_2d, track_line)
@@ -245,7 +245,7 @@ def animate_leo_orbits(
     path = Path(save_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        animation.save(path, writer=PillowWriter(fps=fps), dpi=75)
+        animation.save(path, writer=PillowWriter(fps=fps), dpi=110)
         optimized_path = path.with_name(f"{path.stem}.optimized{path.suffix}")
         with Image.open(path) as gif:
             frames = [frame.copy() for frame in ImageSequence.Iterator(gif)]

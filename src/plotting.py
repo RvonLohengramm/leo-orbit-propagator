@@ -197,7 +197,7 @@ def plot_ground_track(
             lon,
             lat,
             color=_orbit_color(name, index),
-            linewidth=1.3,
+            linewidth=1.1,
             label=_orbit_label(name, orbit_data),
         )
 
@@ -281,7 +281,7 @@ def plot_orbit_3d(
             r_visual[1],
             r_visual[2],
             color=_orbit_color(name, index),
-            linewidth=2.2,
+            linewidth=1.6,
             label=_orbit_label(name, orbit_data),
             zorder=10,
         )
